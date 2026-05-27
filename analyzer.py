@@ -59,6 +59,17 @@ def parse_rt(raw):
     except ValueError:
         return None
 
+def looks_like_ip(ip):
+    parts = ip.split('.')
+
+    if len(parts) != 4:
+        return False
+
+    try:
+        return all(0 <= int(p) <= 255 for p in parts)
+
+    except ValueError:
+        return False
 
 def parse_json_line(data):
     ip = get_first(
@@ -129,6 +140,8 @@ def parse_line(line):
         return {'malformed': True}
 
     ip, method, path, status_raw, rt_raw = match.groups()
+    if not looks_like_ip(ip):
+        return {'malformed': True}
 
     status = None
 
