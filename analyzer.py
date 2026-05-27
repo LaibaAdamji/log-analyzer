@@ -3,6 +3,7 @@
 import re
 import argparse
 import json
+from turtle import rt
 
 _TS_PATS = [
     re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:?\d{2})?\s'),
@@ -35,6 +36,24 @@ def get_first(data, keys):
 
     return None
 
+def parse_rt(raw):
+    if not raw:
+        return None
+
+    raw = str(raw).strip()
+
+    try:
+        if raw.endswith('ms'):
+            return float(raw[:-2])
+
+        if raw.endswith('s'):
+            return float(raw[:-1]) * 1000
+
+        return float(raw)
+
+    except ValueError:
+        return None
+    
 def parse_json_line(data):
     ip = get_first(
         data,
@@ -51,15 +70,26 @@ def parse_json_line(data):
         ('path', 'url', 'endpoint', 'uri')
     )
 
-    status = get_first(
-        data,
-        ('status', 'status_code', 'response_code')
+    
+    raw_status = get_first(
+    data,
+    ('status', 'status_code', 'response_code')
     )
 
-    rt = get_first(
-        data,
-        ('response_time', 'duration', 'elapsed')
+    status = None
+
+    if raw_status is not None:
+        try:
+            status = int(raw_status)
+        except (ValueError, TypeError):
+            pass
+
+    raw_rt = get_first(
+    data,
+    ('response_time', 'duration', 'elapsed')
     )
+
+    rt = parse_rt(raw_rt)
 
     return {
         'json': True,
@@ -67,7 +97,7 @@ def parse_json_line(data):
         'method': method,
         'path': path,
         'status': status,
-        'rt': rt,
+        'rt_ms': parse_rt(rt_raw),
     }
 
 
@@ -92,14 +122,23 @@ def parse_line(line):
     if not match:
         return {'malformed': True}
 
-    ip, method, path, status, rt = match.groups()
+    ip, method, path, status_raw, rt_raw = match.groups()
+
+    status = None
+
+    if status_raw != '-':
+        try:
+           status = int(status_raw)
+
+        except ValueError:
+           pass
 
     return {
         'ip': ip,
         'method': method,
         'path': path,
         'status': status,
-        'rt': rt,
+        'rt_ms': rt,
     }
 
 
