@@ -2,6 +2,7 @@
 
 import re
 import argparse
+import json
 
 _TS_PATS = [
     re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:?\d{2})?\s'),
@@ -27,8 +28,58 @@ def strip_timestamp(line):
 
     return line
 
+def get_first(data, keys):
+    for key in keys:
+        if key in data:
+            return data[key]
+
+    return None
+
+def parse_json_line(data):
+    ip = get_first(
+        data,
+        ('ip', 'remote_addr', 'client_ip')
+    )
+
+    method = get_first(
+        data,
+        ('method', 'http_method', 'verb')
+    )
+
+    path = get_first(
+        data,
+        ('path', 'url', 'endpoint', 'uri')
+    )
+
+    status = get_first(
+        data,
+        ('status', 'status_code', 'response_code')
+    )
+
+    rt = get_first(
+        data,
+        ('response_time', 'duration', 'elapsed')
+    )
+
+    return {
+        'json': True,
+        'ip': ip,
+        'method': method,
+        'path': path,
+        'status': status,
+        'rt': rt,
+    }
+
+
 def parse_line(line):
     line = line.strip()
+
+    if line.startswith('{'):
+        try:
+            data = json.loads(line)
+            return parse_json_line(data)
+        except json.JSONDecodeError:
+            return {'malformed': True}
 
     if not line:
         return None
