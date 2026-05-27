@@ -3,6 +3,12 @@
 import re
 import argparse
 
+_TS_PATS = [
+    re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:?\d{2})?\s'),
+    re.compile(r'^\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}\s'),
+    re.compile(r'^\d{2}-[A-Za-z]{3}-\d{4} \d{2}:\d{2}:\d{2}\s'),
+    re.compile(r'^\d{10}\s'),
+]
 
 _CORE = re.compile(
     r'(\d{1,3}(?:\.\d{1,3}){3})\s+'
@@ -12,12 +18,23 @@ _CORE = re.compile(
     r'(\d+(?:\.\d+)?(?:ms|s)?)?'
 )
 
+def strip_timestamp(line):
+    for pat in _TS_PATS:
+        match = pat.match(line)
+
+        if match:
+            return line[match.end():]
+
+    return line
 
 def parse_line(line):
     line = line.strip()
 
     if not line:
         return None
+
+    
+    line = strip_timestamp(line)
 
     match = _CORE.match(line)
 
